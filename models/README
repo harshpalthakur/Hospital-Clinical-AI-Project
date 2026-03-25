@@ -1,0 +1,55 @@
+# models/
+
+Place your `.gguf` model files here when using llama.cpp directly
+(without Ollama).
+
+## Recommended free models (Hugging Face)
+
+| Model | Size | Best for |
+|---|---|---|
+| `mistral-7b-instruct-v0.2.Q4_K_M.gguf` | 4.1 GB | General chat, best default |
+| `phi-3-mini-4k-instruct-q4.gguf` | 2.2 GB | Edge devices, fast responses |
+| `llama-3.2-3b-instruct-q4_k_m.gguf` | 2.0 GB | Ultra lightweight |
+| `codellama-7b.Q4_K_M.gguf` | 3.8 GB | Code generation |
+
+## Download with Hugging Face CLI (free, no login needed)
+
+```bash
+pip install huggingface_hub
+
+# Mistral 7B (best general model)
+huggingface-cli download \
+  TheBloke/Mistral-7B-Instruct-v0.2-GGUF \
+  mistral-7b-instruct-v0.2.Q4_K_M.gguf \
+  --local-dir ./models
+
+# Phi-3 Mini (best for Raspberry Pi / weak hardware)
+huggingface-cli download \
+  microsoft/Phi-3-mini-4k-instruct-gguf \
+  Phi-3-mini-4k-instruct-q4.gguf \
+  --local-dir ./models
+```
+
+## Run directly with llama.cpp (bypassing Ollama)
+
+```bash
+# Clone and build llama.cpp
+git clone https://github.com/ggerganov/llama.cpp
+cd llama.cpp && make -j4
+
+# Run inference
+./llama-cli \
+  -m ../local-llm-edge/models/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
+  -n 256 \
+  --prompt "Explain edge AI in one paragraph:"
+```
+
+## Quantization levels explained
+
+| Suffix | Bits | RAM (7B model) | Quality |
+|---|---|---|---|
+| Q2_K | 2-bit | ~2.5 GB | Lowest â Raspberry Pi |
+| Q4_K_M | 4-bit | ~4.1 GB | Best balance â |
+| Q5_K_M | 5-bit | ~5.0 GB | Near lossless |
+| Q8_0 | 8-bit | ~7.5 GB | Near original |
+| F16 | 16-bit | ~14 GB | Full precision |

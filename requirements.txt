@@ -1,0 +1,53 @@
+# ── API ────────────────────────────────────────────────────────────
+fastapi
+uvicorn[standard]
+httpx
+python-multipart
+
+# ── Validation ─────────────────────────────────────────────────────
+pydantic
+pydantic-settings
+python-dotenv
+requests
+
+# ── Auth ───────────────────────────────────────────────────────────
+python-jose[cryptography]
+passlib[bcrypt]
+
+# ── PDF — text based ───────────────────────────────────────────────
+pypdf
+
+# ── PDF — scanned / OCR (uncomment after installing Tesseract+Poppler)
+# pytesseract
+# pdf2image
+# Pillow
+
+# ══════════════════════════════════════════════════════════════════
+# ✅ UPGRADE — AI / Semantic Search Stack
+# ══════════════════════════════════════════════════════════════════
+
+# Sentence embeddings (replaces TF-IDF)
+sentence-transformers
+
+# FAISS — fast vector similarity search
+faiss-cpu
+
+# Numpy — required by FAISS + sentence-transformers
+numpy
+
+# Torch — CPU only
+# For GPU: pip install torch --index-url https://download.pytorch.org/whl/cu121
+torch
+
+# Transformers — HuggingFace backbone
+transformers
+
+# Tokenizers — fast tokenisation
+tokenizers
+
+# BM25
+rank-bm25
+
+# ── Testing ────────────────────────────────────────────────────────
+pytest
+pytest-asyncio

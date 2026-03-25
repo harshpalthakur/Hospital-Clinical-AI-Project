@@ -1,0 +1,49 @@
+version: "3.9"
+
+# Hospital production deployment
+# Usage:
+#   docker compose up -d
+#   docker exec ollama ollama pull phi3:latest
+#   Open: http://localhost:8000
+
+services:
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hospital-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: always
+    # GPU support (uncomment if NVIDIA GPU available):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  api:
+    build: .
+    container_name: hospital-llm-api
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_URL=http://ollama:11434
+      - MODEL_NAME=phi3:latest
+      - MAX_TOKENS=512
+      - TEMPERATURE=0.7
+      - SECRET_KEY=CHANGE_THIS_TO_A_RANDOM_SECRET_IN_PRODUCTION
+      - ACCESS_TOKEN_EXPIRE_MINUTES=480
+      - HOSPITAL_NAME=My Hospital
+    volumes:
+      # Persist the SQLite database outside the container
+      - ./hospital_llm.db:/app/hospital_llm.db
+    depends_on:
+      - ollama
+    restart: always
+
+volumes:
+  ollama_models:

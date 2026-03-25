@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment
+.env
+
+# GGUF model files (large binary â store in models/ but don't commit)
+models/*.gguf
+models/*.bin
+
+# Hugging Face downloaded weights
+models/*/
+
+# Benchmark results
+results/
+
+# VS Code
+.vscode/*.log
+
+# macOS
+.DS_Store
+
+# Docker
+*.log
