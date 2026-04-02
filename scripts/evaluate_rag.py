@@ -61,7 +61,7 @@ async def main():
     print("\n  Loading database and building index…")
     from app.db.database      import init_db
     from app.rag.store        import rag_store
-    from app.rag.evaluator    import RAGEvaluator, print_report, DEFAULT_BENCHMARK
+    from app.rag.evaluation   import RAGEvaluator, print_report, DEFAULT_BENCHMARK
 
     init_db()
     rag_store.load_from_db()

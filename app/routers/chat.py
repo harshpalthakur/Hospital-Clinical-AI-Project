@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.auth.security import get_current_user
+from app.db.database import log_action
 from ..llm_client import generate, generate_stream, list_models
 from ..config import settings
 from ..models import ChatRequest, ChatResponse, ModelsResponse, ModelInfo
@@ -13,7 +15,10 @@ router = APIRouter(tags=["Chat"])
 # --------------------------------------------------------------------------- #
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(req: ChatRequest):
+async def chat(
+    req: ChatRequest,
+    user: dict = Depends(get_current_user),
+):
     """
     Send a message and get a complete response.
     No streaming â waits for the full reply.
@@ -29,6 +34,8 @@ async def chat(req: ChatRequest):
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"LLM error: {exc}")
 
+    log_action(user["username"], "CHAT", req.message[:120])
+
     return ChatResponse(
         response=result.get("response", ""),
         model=settings.model_name,
@@ -42,12 +49,17 @@ async def chat(req: ChatRequest):
 # --------------------------------------------------------------------------- #
 
 @router.post("/chat/stream")
-async def chat_stream(req: ChatRequest):
+async def chat_stream(
+    req: ChatRequest,
+    user: dict = Depends(get_current_user),
+):
     """
     Stream tokens back as Server-Sent Events.
     Frontend reads them with EventSource or fetch + ReadableStream.
     Good for real-time chat UI.
     """
+
+    log_action(user["username"], "CHAT_STREAM", req.message[:120])
 
     async def token_generator():
         try:
@@ -79,7 +91,7 @@ async def chat_stream(req: ChatRequest):
 # --------------------------------------------------------------------------- #
 
 @router.get("/models", response_model=ModelsResponse)
-async def get_models():
+async def get_models(user: dict = Depends(get_current_user)):
     """List all models pulled into this Ollama instance."""
     try:
         raw = await list_models()
@@ -95,4 +107,5 @@ async def get_models():
         for m in raw
     ]
 
+    log_action(user["username"], "LIST_MODELS")
     return ModelsResponse(models=models, active_model=settings.model_name)

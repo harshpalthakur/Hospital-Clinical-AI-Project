@@ -1,3 +1,217 @@
+# Hospital Clinical AI
+
+Private, on-prem clinical AI assistant built with FastAPI, Ollama, and local retrieval-augmented generation (RAG).
+
+This project includes:
+
+- Authenticated chat over a local Ollama model
+- PDF and TXT ingestion for document-grounded Q&A
+- Role-based access for hospital users
+- Admin tools for users, audit logs, and RAG evaluation
+- A browser UI, CLI, Docker workflow, and tests
+
+### Architecture
+
+```text
+Browser UI / CLI
+        |
+        v
+FastAPI (port 8000)
+        |
+        +--> Auth + audit + admin routes
+        +--> Chat routes
+        +--> RAG routes
+        |
+        v
+Ollama (port 11434)
+        |
+        v
+Local model (phi3, mistral, llama3.x, etc.)
+```
+
+### Quick Start
+
+1. Install Ollama from [ollama.com](https://ollama.com/download).
+2. Pull a model:
+
+```bash
+ollama pull phi3:latest
+```
+
+3. Create and activate a virtual environment:
+
+```bash
+python -m venv venv
+
+# Windows
+venv\Scripts\activate
+
+# Linux / macOS
+source venv/bin/activate
+```
+
+4. Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+5. Copy the example environment file:
+
+```bash
+# Windows
+copy .env.example .env
+
+# Linux / macOS
+cp .env.example .env
+```
+
+6. Start the API:
+
+```bash
+uvicorn app.main:app --reload --port 8000
+```
+
+7. Open:
+
+- App: [http://localhost:8000](http://localhost:8000)
+- Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+### Important Environment Variables
+
+```env
+OLLAMA_URL=http://localhost:11434
+MODEL_NAME=phi3:latest
+SECRET_KEY=change-this-to-a-long-random-secret
+SEED_DEMO_USERS=true
+```
+
+Bootstrap behavior:
+
+- `SEED_DEMO_USERS=true` seeds first-run demo users
+- `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` create a custom first admin instead
+
+### Demo Users
+
+If demo seeding is enabled on an empty database, the app creates:
+
+- `admin / admin123`
+- `doctor1 / doctor123`
+- `nurse1 / nurse123`
+
+Change these immediately outside demo use.
+
+### Main Routes
+
+Public:
+
+- `GET /api/health`
+
+Authenticated:
+
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `PUT /api/auth/change-password`
+- `POST /api/chat`
+- `POST /api/chat/stream`
+- `GET /api/models`
+- `POST /api/rag/ingest`
+- `POST /api/rag/ingest/file`
+- `POST /api/rag/ingest/pdf`
+- `POST /api/rag/ask`
+- `POST /api/rag/stream`
+- `GET /api/rag/status`
+
+Admin only:
+
+- `GET /api/auth/users`
+- `POST /api/auth/users`
+- `PUT /api/auth/users/{username}/activate`
+- `PUT /api/auth/users/{username}/deactivate`
+- `GET /api/auth/audit`
+- `GET /api/auth/stats`
+- `GET /api/logs`
+- `POST /api/rag/evaluate`
+- `DELETE /api/rag/source/{source_name}`
+- `DELETE /api/rag/clear`
+
+### CLI
+
+Authenticated API mode:
+
+```bash
+python scripts/cli.py --username admin --password admin123
+```
+
+Direct Ollama mode:
+
+```bash
+python scripts/cli.py --direct
+```
+
+You can also authenticate with `--token`, `HOSPITAL_AI_USERNAME`, and `HOSPITAL_AI_PASSWORD`.
+
+### Docker
+
+```bash
+docker compose up --build
+docker exec hospital-ollama ollama pull phi3:latest
+```
+
+The Docker image installs the full dependency set used by the app, including the semantic-search stack.
+
+### Testing
+
+```bash
+pytest -q
+```
+
+GitHub Actions CI is included at `.github/workflows/ci.yml`.
+
+### Project Layout
+
+```text
+app/
+  auth/          JWT auth helpers
+  db/            SQLite persistence and audit logging
+  middleware/    Request logging
+  rag/           Retrieval store and evaluation helpers
+  routers/       FastAPI route modules
+  config.py      Environment-driven settings
+  llm_client.py  Ollama client wrapper
+  main.py        FastAPI entry point
+frontend/
+  index.html     Browser UI
+scripts/
+  cli.py         Terminal chat client
+  benchmark.py   Ollama benchmark helper
+  evaluate_rag.py
+  quantize.py
+tests/
+  test_api.py
+  test_rag_store.py
+```
+
+### Security Notes
+
+Before using this outside a demo environment:
+
+- Set a strong `SECRET_KEY`
+- Disable demo users or replace them with bootstrap admin credentials
+- Review CORS settings
+- Keep `.env`, `hospital_llm.db`, `hospital_llm.db-wal`, and `hospital_llm.db-shm` out of Git
+- Review audit-log access and retention policies
+
+### Publish Checklist
+
+Before pushing this repo to GitHub:
+
+1. Confirm `.env` is not committed.
+2. Remove any local database snapshot from Git tracking.
+3. Remove local model artifacts from `models/`.
+4. Verify `.env.example` matches the configuration you want to share.
+
+<!-- Legacy README preserved below during rewrite.
 # Local LLM Deployment on Edge Hardware
 
 > **Private AI. No cloud. No API keys. No cost.**
@@ -158,3 +372,4 @@ Change `MODEL_NAME` to any model you've pulled: `phi3`, `llama3.2`, `codellama`,
 - **Docker** â container deployment
 
 No paid APIs. No accounts required. No data leaves your machine.
+-->

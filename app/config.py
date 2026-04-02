@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
  
  
 class Settings(BaseSettings):
@@ -15,9 +15,22 @@ class Settings(BaseSettings):
     # Branding
     hospital_name: str = "My Hospital Clinical AI"
  
-    class Config:
-        env_file = ".env"
-        extra    = "ignore"   # ← this is the fix — ignore HF_HUB_OFFLINE etc.
+    # Web
+    cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
+    seed_demo_users: bool = True
+    bootstrap_admin_username: str | None = None
+    bootstrap_admin_password: str | None = None
+    bootstrap_admin_full_name: str = "Administrator"
+    bootstrap_admin_department: str = "it"
  
- 
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
 settings = Settings()

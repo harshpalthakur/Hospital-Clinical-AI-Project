@@ -14,14 +14,10 @@ UPGRADES over v1 (TF-IDF):
 
 from __future__ import annotations
 
-import asyncio
 import math
-import os
-import pickle
 import re
 import uuid
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -33,15 +29,11 @@ _ce_model        = None   # CrossEncoder
 _faiss           = None   # faiss module
 _EMBED_DIM       = 384    # all-MiniLM-L6-v2 output dimension
 
-INDEX_PATH       = os.path.join(os.path.dirname(__file__), "../../faiss_index.pkl")
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
 CE_MODEL_NAME    = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 # Confidence threshold — below this the AI will say "not found"
 CONFIDENCE_THRESHOLD = 0.25
-
-_executor = ThreadPoolExecutor(max_workers=2)
-
 
 # ── Lazy loaders ───────────────────────────────────────────────────
 def _get_st():
@@ -280,8 +272,11 @@ class RAGStore:
             doc_id: self._bm25.score(doc_id, q_tokens)
             for doc_id in self._docs
         }
-        bm25_max  = max(bm25_raw.values(), default=1e-9)
-        bm25_norm = {k: v / bm25_max for k, v in bm25_raw.items()}
+        bm25_max  = max(bm25_raw.values(), default=0.0)
+        bm25_norm = {
+            k: (v / bm25_max if bm25_max > 0 else 0.0)
+            for k, v in bm25_raw.items()
+        }
 
         # ── 3. Hybrid fusion (top candidates) ──────────────────────
         candidate_ids = {doc_id for doc_id, _ in sem_hits}
@@ -400,7 +395,7 @@ class RAGStore:
         for score, idx in zip(D[0], I[0]):
             if idx < 0 or idx >= len(self._id_map):
                 continue
-            hits.append((self._id_map[idx], float(score)))
+            hits.append((self._id_map[idx], max(0.0, float(score))))
         return hits
 
     # ── Chunking ───────────────────────────────────────────────────

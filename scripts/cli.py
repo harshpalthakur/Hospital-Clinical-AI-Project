@@ -7,7 +7,7 @@ Works without the frontend â useful on headless edge devices.
 
 Usage:
   # Chat with the running API (default: localhost:8000)
-  python scripts/cli.py
+  python scripts/cli.py --username admin --password admin123
 
   # Set a custom system prompt
   python scripts/cli.py --system "You are a Python expert."
@@ -16,7 +16,7 @@ Usage:
   python scripts/cli.py --direct
 
   # Point to a remote edge device
-  python scripts/cli.py --api-url http://192.168.1.50:8000
+  python scripts/cli.py --api-url http://192.168.1.50:8000 --username admin --password admin123
 
 Commands in the chat:
   /help     â show commands
@@ -28,6 +28,7 @@ Commands in the chat:
 """
 
 import argparse
+import getpass
 import json
 import os
 import sys
@@ -64,10 +65,43 @@ def c(text, colour):
 # --------------------------------------------------------------------------- #
 
 class EdgeLLMClient:
-    def __init__(self, api_url: str, direct_ollama: bool = False, ollama_url: str = "http://localhost:11434"):
-        self.api_url     = api_url.rstrip("/")
-        self.direct      = direct_ollama
-        self.ollama_url  = ollama_url.rstrip("/")
+    def __init__(
+        self,
+        api_url: str,
+        direct_ollama: bool = False,
+        ollama_url: str = "http://localhost:11434",
+        token: str | None = None,
+    ):
+        self.api_url = api_url.rstrip("/")
+        self.direct = direct_ollama
+        self.ollama_url = ollama_url.rstrip("/")
+        self.token = token
+
+    def set_token(self, token: str):
+        self.token = token
+
+    def _auth_headers(self, json_body: bool = False) -> dict:
+        headers = {}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        if json_body:
+            headers["Content-Type"] = "application/json"
+        return headers
+
+    def login(self, username: str, password: str) -> dict:
+        if self.direct:
+            return {"access_token": None, "user": {"username": "direct"}}
+
+        resp = requests.post(
+            f"{self.api_url}/api/auth/login",
+            data={"username": username, "password": password},
+            timeout=15,
+        )
+        data = resp.json()
+        if not resp.ok:
+            raise RuntimeError(data.get("detail", "Login failed"))
+        self.token = data["access_token"]
+        return data
 
     def health(self) -> dict:
         try:
@@ -86,6 +120,7 @@ class EdgeLLMClient:
             with requests.post(
                 f"{self.api_url}/api/chat/stream",
                 json={"message": message, "system": system},
+                headers=self._auth_headers(json_body=True),
                 stream=True,
                 timeout=120,
             ) as resp:
@@ -146,6 +181,7 @@ class EdgeLLMClient:
         r = requests.post(
             f"{self.api_url}/api/rag/ask",
             json={"question": question, "show_sources": True},
+            headers=self._auth_headers(json_body=True),
             timeout=120,
         )
         return r.json()
@@ -155,13 +191,18 @@ class EdgeLLMClient:
             r = requests.post(
                 f"{self.api_url}/api/rag/ingest/file",
                 files={"file": (os.path.basename(path), f, "text/plain")},
+                headers=self._auth_headers(),
                 timeout=30,
             )
         return r.json()
 
     def list_models(self) -> list[str]:
         try:
-            r = requests.get(f"{self.api_url}/api/models", timeout=5)
+            r = requests.get(
+                f"{self.api_url}/api/models",
+                headers=self._auth_headers(),
+                timeout=5,
+            )
             return [m["name"] for m in r.json().get("models", [])]
         except Exception:
             return []
@@ -209,11 +250,39 @@ def main():
     parser.add_argument("--system",   default="You are a helpful assistant.", help="System prompt")
     parser.add_argument("--direct",   action="store_true", help="Talk directly to Ollama (bypass FastAPI)")
     parser.add_argument("--ollama-url", default="http://localhost:11434", help="Ollama URL for --direct mode")
+    parser.add_argument("--username", help="API username for authenticated mode")
+    parser.add_argument("--password", help="API password for authenticated mode")
+    parser.add_argument("--token", help="Bearer token for authenticated mode")
     args = parser.parse_args()
 
-    client = EdgeLLMClient(args.api_url, args.direct, args.ollama_url)
+    client = EdgeLLMClient(args.api_url, args.direct, args.ollama_url, args.token)
     system = args.system
     rag_mode = False
+
+    if not args.direct:
+        if not client.token:
+            username = args.username or os.getenv("HOSPITAL_AI_USERNAME") or os.getenv("EDGE_LLM_USERNAME")
+            password = args.password or os.getenv("HOSPITAL_AI_PASSWORD") or os.getenv("EDGE_LLM_PASSWORD")
+
+            if not username and sys.stdin.isatty():
+                username = input("Username: ").strip()
+            if username and not password and sys.stdin.isatty():
+                password = getpass.getpass("Password: ")
+
+            if not username or not password:
+                print(c(
+                    "API mode requires credentials. Use --username/--password, --token, "
+                    "or pass --direct to talk to Ollama.",
+                    RED,
+                ))
+                sys.exit(1)
+
+            try:
+                auth = client.login(username, password)
+                print(c(f"Signed in as {auth['user']['username']}", GREEN))
+            except Exception as exc:
+                print(c(f"Login failed: {exc}", RED))
+                sys.exit(1)
 
     print_banner(client)
 

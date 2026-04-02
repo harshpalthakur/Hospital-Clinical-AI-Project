@@ -24,6 +24,7 @@ from app.db.database import (
 )
 
 router = APIRouter(tags=["Authentication"])
+VALID_ROLES = {"admin", "doctor", "nurse", "staff"}
 
 
 class Token(BaseModel):
@@ -68,6 +69,13 @@ async def add_user(
     req: CreateUserRequest,
     user: dict = Depends(require_role("admin")),
 ):
+    if req.role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Role must be one of: {', '.join(sorted(VALID_ROLES))}",
+        )
+    if len(req.password) < 6:
+        raise HTTPException(status_code=422, detail="Password must be at least 6 characters.")
     ok = create_user(req.username, req.full_name, req.role,
                      req.department, hash_password(req.password))
     if not ok:

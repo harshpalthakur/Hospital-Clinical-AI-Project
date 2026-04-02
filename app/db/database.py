@@ -14,6 +14,8 @@ import sqlite3
 import os
 from datetime import datetime, timezone
 
+from app.config import settings
+
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "hospital_llm.db")
 
 
@@ -79,8 +81,28 @@ def _seed_default_users():
     from app.auth.security import hash_password
     with get_conn() as conn:
         count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if count == 0:
-            now = datetime.now(timezone.utc).isoformat()
+        if count != 0:
+            return
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        if settings.bootstrap_admin_username and settings.bootstrap_admin_password:
+            conn.execute(
+                """INSERT INTO users (username, full_name, role, department, hashed_pw, created_at)
+                   VALUES (?,?,?,?,?,?)""",
+                (
+                    settings.bootstrap_admin_username,
+                    settings.bootstrap_admin_full_name,
+                    "admin",
+                    settings.bootstrap_admin_department,
+                    hash_password(settings.bootstrap_admin_password),
+                    now,
+                ),
+            )
+            conn.commit()
+            return
+
+        if settings.seed_demo_users:
             users = [
                 ("admin",   "Administrator",  "admin",   "it",        hash_password("admin123"),   now),
                 ("doctor1", "Dr. A. Sharma",  "doctor",  "general",   hash_password("doctor123"),  now),
@@ -91,6 +113,9 @@ def _seed_default_users():
                 users,
             )
             conn.commit()
+            return
+
+        print("  No initial users were created. Set bootstrap admin credentials or enable demo users.")
 
 
 # ââ Chunk operations âââââââââââââââââââââââââââââââââââââââââââââââââââââ #

@@ -18,6 +18,7 @@ env/
 
 # Environment
 .env
+.env.local
 
 # GGUF model files (large binary â store in models/ but don't commit)
 models/*.gguf
@@ -37,3 +38,8 @@ results/
 
 # Docker
 *.log
+
+# Local runtime data
+hospital_llm.db
+hospital_llm.db-shm
+hospital_llm.db-wal

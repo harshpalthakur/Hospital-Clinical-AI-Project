@@ -204,7 +204,7 @@ class TestRAGStoreChunking:
 
 class TestEvaluator:
     def test_default_benchmark_has_questions(self):
-        from app.rag.evaluator import DEFAULT_BENCHMARK
+        from app.rag.evaluation import DEFAULT_BENCHMARK
         assert len(DEFAULT_BENCHMARK) >= 5
         for item in DEFAULT_BENCHMARK:
             assert "question" in item
@@ -213,7 +213,7 @@ class TestEvaluator:
 
     @pytest.mark.asyncio
     async def test_evaluator_runs_without_llm(self, store):
-        from app.rag.evaluator import RAGEvaluator, DEFAULT_BENCHMARK
+        from app.rag.evaluation import RAGEvaluator, DEFAULT_BENCHMARK
         evaluator = RAGEvaluator(rag_store=store, llm_generate_fn=None)
         # Use just 2 questions for speed
         report = await evaluator.run(benchmark=DEFAULT_BENCHMARK[:2], top_k=3)
@@ -222,7 +222,7 @@ class TestEvaluator:
         assert 0 <= report.mean_mrr <= 1
 
     def test_report_structure(self, store):
-        from app.rag.evaluator import EvalReport
+        from app.rag.evaluation import EvalReport
         import dataclasses
         fields = {f.name for f in dataclasses.fields(EvalReport)}
         assert "retrieval_accuracy" in fields

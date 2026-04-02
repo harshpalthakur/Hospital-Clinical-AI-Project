@@ -34,4 +34,5 @@ async def health_check():
         ollama_reachable=reachable,
         active_model=settings.model_name,
         message=message,
+        hospital_name=settings.hospital_name,
     )

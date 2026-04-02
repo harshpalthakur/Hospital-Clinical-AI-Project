@@ -44,3 +44,4 @@ class HealthResponse(BaseModel):
     ollama_reachable: bool
     active_model: str
     message: str
+    hospital_name: str

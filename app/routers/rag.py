@@ -367,7 +367,7 @@ async def evaluate(
     Returns retrieval accuracy, MRR, keyword accuracy, latency.
     Admin only.
     """
-    from app.rag.evaluator import RAGEvaluator, print_report
+    from app.rag.evaluation import RAGEvaluator
     from app.llm_client    import generate as llm_gen
 
     evaluator = RAGEvaluator(rag_store=rag_store, llm_generate_fn=llm_gen)
@@ -381,9 +381,15 @@ async def evaluate(
 
 @router.get("/rag/status", response_model=StoreStatus)
 async def status(user: dict = Depends(get_current_user)):
+    sources = db_list_sources()
+    if user["role"] != "admin":
+        sources = [
+            source for source in sources
+            if source.get("department") in ("all", user["department"])
+        ]
     return StoreStatus(
-        total_chunks=rag_store.doc_count,
-        sources=db_list_sources(),
+        total_chunks=sum(source.get("chunks", 0) for source in sources),
+        sources=sources,
     )
 
 

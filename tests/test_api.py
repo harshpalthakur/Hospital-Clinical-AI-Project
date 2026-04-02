@@ -41,8 +41,54 @@ def client():
          ])):
 
         from fastapi.testclient import TestClient
+        from app.auth.security import get_current_user
+        from app.db import database
         from app.main import app
-        yield TestClient(app)
+        from app.rag.store import rag_store
+        from app.routers import chat as chat_router
+        from app.routers import rag as rag_router
+
+        def fake_list_sources():
+            grouped = {}
+            for doc in rag_store._docs.values():
+                item = grouped.setdefault(
+                    doc.source,
+                    {
+                        "source": doc.source,
+                        "department": doc.department,
+                        "doc_type": doc.doc_type,
+                        "chunks": 0,
+                        "uploaded_at": None,
+                        "uploaded_by": None,
+                    },
+                )
+                item["chunks"] += 1
+            return list(grouped.values())
+
+        app.dependency_overrides[get_current_user] = lambda: {
+            "username": "admin",
+            "full_name": "Administrator",
+            "role": "admin",
+            "department": "it",
+            "hashed_pw": "mocked",
+        }
+        rag_store.clear()
+
+        with patch("app.main.init_db", new=lambda: None), \
+             patch("app.main.rag_store.load_from_db", new=lambda: None), \
+             patch.object(database, "save_chunk", new=lambda *args, **kwargs: None), \
+             patch.object(database, "delete_all_chunks", new=lambda: None), \
+             patch.object(database, "delete_chunks_by_source", new=lambda _source: None), \
+             patch.object(database, "load_all_chunks", new=lambda: []), \
+             patch.object(chat_router, "log_action", new=lambda *args, **kwargs: None), \
+             patch.object(rag_router, "log_action", new=lambda *args, **kwargs: None), \
+             patch.object(rag_router, "db_list_sources", new=fake_list_sources):
+
+            with TestClient(app) as test_client:
+                yield test_client
+
+        app.dependency_overrides.clear()
+        rag_store.clear()
 
 
 # --------------------------------------------------------------------------- #
